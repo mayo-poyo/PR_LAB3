@@ -10,20 +10,27 @@ class Pose(np.ndarray):
 
     def oplus(AxB, BxC):
         """
-        Given a Pose object *AxB* (the self object) and a Pose object *BxC*, it returns the compounded Pose object *AxC*.
+        Given a Pose3D object *AxB* (the self object) and a Pose3D object *BxC*, it returns the Pose3D object *AxC*.
+
+        .. math::
+            \\mathbf{{^A}x_B} &= \\begin{bmatrix} ^Ax_B & ^Ay_B & ^A\\psi_B \\end{bmatrix}^T \\\\
+            \\mathbf{{^B}x_C} &= \\begin{bmatrix} ^Bx_C & ^By_C & & ^B\\psi_C \\end{bmatrix}^T \\\\
+
 
         The operation is defined as:
 
         .. math::
-            \\mathbf{{^A}x_C} = \\mathbf{{^A}x_B} \\oplus \\mathbf{{^B}x_C}
-            :label: eq-oplus
-
-        **This is a pure virtual method that must be implemented by a child class.**
-
+            \\mathbf{{^A}x_C} &= \\mathbf{{^A}x_B} \\oplus \\mathbf{{^B}x_C} =
+            \\begin{bmatrix}
+                ^Ax_B + ^Bx_C  \\cos(^A\\psi_B) - ^By_C  \\sin(^A\\psi_B) \\\\
+                ^Ay_B + ^Bx_C  \\sin(^A\\psi_B) + ^By_C  \\cos(^A\\psi_B) \\\\
+                ^A\\psi_B + ^B\\psi_C
+            \\end{bmatrix}
+            :label: eq-oplus3dof
+        
         :param BxC: C-Frame pose expressed in B-Frame coordinates
         :returns: C-Frame pose expressed in A-Frame coordinates
         """
-        pass
 
     def J_1oplus(AxB, BxC):
         """
@@ -190,8 +197,10 @@ class Pose3D(Pose):
         :param BxC: C-Frame pose expressed in B-Frame coordinates
         :returns: C-Frame pose expressed in A-Frame coordinates
         """
-        # TODO: To be completed by the student
-
+        new_x = AxB[0, 0] + BxC[0,0] * cos(AxB[2, 0]) - BxC[1,0] * sin(AxB[2, 0])
+        new_y = AxB[1, 0] + BxC[0,0] * sin(AxB[2, 0]) + BxC[1,0] * cos(AxB[2, 0])
+        new_yaw = AxB[2, 0] + BxC[2,0]
+        AxC = Pose3D(np.array([[new_x], [new_y], [new_yaw]]))
         return AxC
 
     def J_1oplus(AxB, BxC):
@@ -212,8 +221,17 @@ class Pose3D(Pose):
         :param BxC: 2nd pose
         :returns: Evaluation of the :math:`J_{1\\oplus}` Jacobian of the pose compounding operation with respect to the first pose (eq. :eq:`eq-J1oplus3dof`)
         """
-        # TODO: To be completed by the student
-
+        axb = AxB[0,0]
+        ayb = AxB[1,0]
+        apsib = AxB[2,0]
+        bxc = BxC[0,0]
+        byc= BxC[1,0]
+        J1x = -bxc*cos(apsib)-byc*cos(apsib)
+        J1y = bxc*cos(apsib)-byc*sin(apsib)
+        Mat=[[ 1 , 0 , J1x],
+             [0 , 1 , J1y],
+             [0 , 0 , 1]]
+        J1=np.array(Mat)
         return J1
 
     def J_2oplus(AxB):
@@ -233,8 +251,15 @@ class Pose3D(Pose):
 
         :returns: Evaluation of the :math:`J_{2\\oplus}` Jacobian of the pose compounding operation with respect to the second pose (eq. :eq:`eq-J2oplus3dof`)
         """
-        # TODO: To be completed by the student
+        axb = AxB[0,0]
+        ayb = AxB[1,0]
+        apsib = AxB[2,0]
 
+        Mat=[[ cos(apsib) , -sin(apsib) , 0],
+                [sin(apsib) , cos(apsib) , 0],
+                [0 , 0 , 1]]
+        J2=np.array(Mat)
+        
         return J2
 
     def ominus(AxB):
@@ -252,8 +277,15 @@ class Pose3D(Pose):
 
         :returns: A-Frame pose expressed in B-Frame coordinates (eq. :eq:`eq-ominus3dof`)
         """
-        # TODO: To be completed by the student
+        axb = AxB[0,0]
+        ayb = AxB[1,0]
+        apsib = AxB[2,0]
 
+        Mat=[[ -axb*cos(apsib)-ayb*sin(apsib)],
+                [axb*sin(apsib)-ayb*cos(apsib)],
+                [-apsib]]
+        BxA=Pose3D(Mat)
+        
         return BxA
 
     def J_ominus(AxB):
@@ -273,6 +305,14 @@ class Pose3D(Pose):
 
         :returns: Evaluation of the :math:`J_{\\ominus}` Jacobian of the inverse pose compounding operation with respect to the pose (eq. :eq:`eq-Jominus3dof`)
         """
-        # TODO: To be completed by the student
+        axb = AxB[0,0]
+        ayb = AxB[1,0]
+        apsib = AxB[2,0]
 
-        return J
+        Mat=[[ -cos(apsib) , -sin(apsib) , axb*sin(apsib)-ayb*cos(apsib)],
+                [sin(apsib) , -cos(apsib) , axb*cos(apsib)+ayb*sin(apsib)],
+                [0 , 0 , -1]]
+        J2=np.array(Mat)
+        
+
+        return J2

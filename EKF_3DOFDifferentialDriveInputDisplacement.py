@@ -2,6 +2,8 @@ from GFLocalization import *
 from EKF import *
 from DR_3DOFDifferentialDrive import *
 from DifferentialDriveSimulatedRobot import *
+from Pose3D import *
+from Feature import *
 
 class EKF_3DOFDifferentialDriveInputDisplacement(GFLocalization, DR_3DOFDifferentialDrive, EKF):
     """
@@ -34,22 +36,25 @@ class EKF_3DOFDifferentialDriveInputDisplacement(GFLocalization, DR_3DOFDifferen
 
     def f(self, xk_1, uk):
         # TODO: To be completed by the student
+        xk_bar= Pose3D.oplus(xk_1,uk)
+        #for Mean the noise is 0 so no wk
 
         return xk_bar
 
     def Jfx(self, xk_1):
         # TODO: To be completed by the student
+        J=Pose3D.J_1oplus(xk_1,self.uk)
 
         return J
 
     def Jfw(self, xk_1):
-        # TODO: To be completed by the student
-
+        # TODO: Tfo be completed by the student
+        J=Pose3D.J_2oplus(xk_1)
         return J
 
     def h(self, xk):  #:hm(self, xk):
         # TODO: To be completed by the student
-
+        h=self.Hk@xk
         return h  # return the expected observations
 
     def GetInput(self):
@@ -57,8 +62,26 @@ class EKF_3DOFDifferentialDriveInputDisplacement(GFLocalization, DR_3DOFDifferen
 
         :return: uk,Qk
         """
-        # TODO: To be completed by the student
+        delta_pulses, cov_pulses = self.robot.ReadEncoders()
+        Pulse2Dist=(2 * np.pi * self.robot.wheelRadius / self.robot.pulse_x_wheelTurns)
+        delta_d_l = Pulse2Dist * delta_pulses[0, 0]
+        delta_d_r = Pulse2Dist * delta_pulses[1, 0]
+        delta_s = (delta_d_l + delta_d_r) / 2
+        delta_psi = (delta_d_r - delta_d_l) / self.robot.wheelBase
+        
+        uk = np.array([
+            [delta_s],
+            [0],
+            [delta_psi]
+        ])
+        #For cov we need to find a matrix A that when multiplied with delta_pulses gives us uk
 
+        A=[[Pulse2Dist/2,Pulse2Dist/2],
+           [0,0],
+           [-Pulse2Dist/self.robot.wheelBase,Pulse2Dist/self.robot.wheelBase]]
+        Qk=A@cov_pulses@np.array(A).T
+
+    
         return uk, Qk
 
     def GetMeasurements(self):  # override the observation model
@@ -66,9 +89,15 @@ class EKF_3DOFDifferentialDriveInputDisplacement(GFLocalization, DR_3DOFDifferen
 
         :return: zk, Rk, Hk, Vk
         """
+        zk, Rk=self.robot.ReadCompass()
+        zk=np.array([[zk]])
+        Rk=np.array([[Rk]])
+        self.Hk=np.array([[0, 0, 1]])
+        Vk=np.eye(1)
         # TODO: To be completed by the student
 
-        return zk, Rk, Hk, Vk
+
+        return zk, Rk, self.Hk, Vk
 
 
 if __name__ == '__main__':

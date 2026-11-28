@@ -1,6 +1,6 @@
 from SimulatedRobot import *
 from IndexStruct import *
-from Pose import *
+from Pose3D import *
 import scipy
 from roboticstoolbox.mobile.Animations import *
 import numpy as np
@@ -52,11 +52,13 @@ class DifferentialDriveSimulatedRobot(SimulatedRobot):
 
         Check the parent class :class:`prpy.SimulatedRobot` to know the rest of the object attributes.
         """
-        super().__init__(xs0, map,*args) # call the parent class constructor
+        feature_map_for_plot = [np.asarray(feature).reshape(-1) for feature in map]
+        super().__init__(xs0, feature_map_for_plot,*args) # call the parent class constructor
+        self.M = map
 
         # Initialize the motion model noise
-        self.Qsk = np.diag(np.array([0.1 ** 2, 0.01 ** 2, np.deg2rad(1) ** 2]))  # simulated acceleration noise
-        self.usk = np.zeros((3, 1))  # simulated input to the motion model
+        self.Qsk = np.diag(np.array([0.2 ** 2, 0.2 ** 2, np.deg2rad(1) ** 2]))  # simulated acceleration noise
+        self.usk = np.zeros((2, 1))  # desired forward and angular velocities
 
         # Inititalize the robot parameters
         self.wheelBase = 0.5  # distance between the wheels
@@ -65,7 +67,7 @@ class DifferentialDriveSimulatedRobot(SimulatedRobot):
 
         # Initialize the sensor simulation
         self.encoder_reading_frequency = 1  # frequency of encoder readings
-        self.Re= np.diag(np.array([22 ** 2, 22 ** 2]))  # covariance of simulated wheel encoder noise
+        self.Re= np.diag(np.array([0.2 ** 2, 0.2 ** 2]))  # covariance of simulated wheel encoder noise
 
         self.Polar2D_feature_reading_frequency = 50  # frequency of Polar2D feature readings
         self.Polar2D_max_range = 50  # maximum Polar2D range, used to simulate the field of view
@@ -74,7 +76,7 @@ class DifferentialDriveSimulatedRobot(SimulatedRobot):
         self.xy_feature_reading_frequency = 50  # frequency of XY feature readings
         self.xy_max_range = 50  # maximum XY range, used to simulate the field of view
 
-        self.yaw_reading_frequency = 10  # frequency of Yasw readings
+        self.yaw_reading_frequency = 1  # frequency of Yasw readings
         self.v_yaw_std = np.deg2rad(5)  # std deviation of simulated heading noise
 
     def fs(self, xsk_1, usk):  # input velocity motion model with velocity noise
@@ -88,9 +90,9 @@ class DifferentialDriveSimulatedRobot(SimulatedRobot):
             w_{s_k}&=\\dot \\nu_{s_k}\\\\
             x_{s_k}&=f_s(x_{s_{k-1}},u_{s_k},w_{s_k}) \\\\
             &=\\begin{bmatrix}
-            \\eta_{s_{k-1}} \\oplus (\\nu_{s_{k-1}}\\Delta t + \\frac{1}{2} w_{s_k}) \\\\
+            \\eta_{s_{k-1}} \\oplus (\\nu_{s_{k-1}}\\Delta t + \\frac{1}{2} w_{s_k}\\Delta t^2) \\\\
             \\nu_{s_{k-1}}+K(\\nu_{d}-\\nu_{s_{k-1}}) + w_{s_k} \\Delta t
-            \\end{bmatrix} \\quad;\\quad K=diag(k_1,k_2,k_3) \\quad k_i>0\\\\
+            \\end{bmatrix} \\quad;\\quad K=diag(0.1,0.1,0.1)\\\\
             :label: eq:fs
 
         Where :math:`\\eta_{s_{k-1}}` is the previous 3 DOF robot pose (x,y,yaw) and :math:`\\nu_{s_{k-1}}` is the previous robot velocity (velocity in the direction of x and y B-Frame axis of the robot and the angular velocity).
@@ -100,28 +102,69 @@ class DifferentialDriveSimulatedRobot(SimulatedRobot):
 
         Finally, the class updates the object attributes :math:`xsk`, :math:`xsk\_1` and  :math:`usk` to made them available for plotting purposes.
 
-        **To be completed by the student**.
-
         :parameter xsk_1: previous robot state :math:`x_{s_{k-1}}=\\begin{bmatrix}\\eta_{s_{k-1}}^T & \\nu_{s_{k-1}}^T\\end{bmatrix}^T`
         :parameter usk: model input :math:`u_{s_k}=\\nu_{d}=\\begin{bmatrix} u_d& r_d\\end{bmatrix}^T`
         :return: current robot state :math:`x_{s_k}`
         """
 
-        # TODO: to be completed by the student
+        xsk_1 = np.asarray(xsk_1, dtype=float).reshape(-1, 1)
+        usk = np.asarray(usk, dtype=float).reshape(-1, 1)
 
-        pass
+        self.xsk_1 = xsk_1
+        self.usk = usk
+
+        pose = xsk_1[:3]
+        velocity = xsk_1[3:6]
+        desired_velocity = np.array([[usk[0, 0]], [0.0], [usk[1, 0]]])
+        gains = np.diag([0.1, 0.1, 0.1])
+        acceleration_noise = np.random.multivariate_normal(
+            np.zeros(3), self.Qsk
+        ).reshape(3, 1)
+
+        dt = self.dt
+        body_displacement = velocity * dt + 0.5 * acceleration_noise * dt**2
+        yaw = pose[2, 0]
+        c, s = np.cos(yaw), np.sin(yaw)
+        pose_next = np.array([
+            pose[0, 0] + c * body_displacement[0, 0] - s * body_displacement[1, 0],
+            pose[1, 0] + s * body_displacement[0, 0] + c * body_displacement[1, 0],
+            pose[2, 0] + body_displacement[2, 0],
+        ]).reshape(3, 1)
+        velocity_next = velocity + gains @ (desired_velocity - velocity) + acceleration_noise * dt
+        self.xsk = np.vstack((pose_next, velocity_next))
+
+        if self.k % self.visualizationInterval == 0:
+                self.PlotRobot()
+                self.xTraj.append(self.xsk[0, 0])
+                self.yTraj.append(self.xsk[1, 0])
+                self.trajectory.pop(0).remove()
+                self.trajectory = plt.plot(self.xTraj, self.yTraj, marker='.', color='orange', markersize=1)
+
+        self.k += 1
+        return self.xsk
+
 
     def ReadEncoders(self):
         """ Simulates the robot measurements of the left and right wheel encoders.
 
-        **To be completed by the student**.
-
         :return zsk,Rsk: :math:`zk=[n_L~n_R]^T` observation vector containing number of pulses read from the left and right wheel encoders. :math:`R_{s_k}=diag(\\sigma_L^2,\\sigma_R^2)` covariance matrix of the read pulses.
         """
 
-        # TODO: to be completed by the student
+        forward_velocity = self.xsk_1[3, 0]
+        angular_velocity = self.xsk_1[5, 0]
+        left_velocity = forward_velocity - angular_velocity * self.wheelBase / 2
+        right_velocity = forward_velocity + angular_velocity * self.wheelBase / 2
+        pulses_per_meter = self.pulse_x_wheelTurns / (2 * np.pi * self.wheelRadius)
+        pulse_counts = np.array([
+            [left_velocity],
+            [right_velocity],
+        ]) * self.dt * pulses_per_meter
 
-        pass
+        self.zsk = pulse_counts + np.random.multivariate_normal(
+            np.zeros(2), self.Re
+        ).reshape(2, 1)
+        self.Rsk = self.Re
+        return self.zsk, self.Rsk
 
     def ReadCompass(self):
         """ Simulates the compass reading of the robot.
@@ -129,14 +172,13 @@ class DifferentialDriveSimulatedRobot(SimulatedRobot):
         :return: yaw and the covariance of its noise *R_yaw*
         """
 
-        # TODO: to be completed by the student
-
-        pass
+        yaw = self.xsk[2, 0] + np.random.normal(0, self.v_yaw_std)
+        R_yaw = self.v_yaw_std**2
+        return yaw, R_yaw
 
     def PlotRobot(self):
         """ Updates the plot of the robot at the current pose """
 
-        self.vehicleIcon.update([self.xsk[0], self.xsk[1], self.xsk[2]])
+        self.vehicleIcon.update([self.xsk[0, 0], self.xsk[1, 0], self.xsk[2, 0]])
         plt.pause(0.0000001)
         return
-

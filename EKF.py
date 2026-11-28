@@ -72,12 +72,16 @@ class EKF(GaussianFilter):
         self.xk_1 = xk_1 if xk_1 is not None else self.xk_1
         self.Pk_1 = Pk_1 if Pk_1 is not None else self.Pk_1
 
-        self.uk = uk;
+        self.uk = uk
         self.Qk = Qk  # store the input and noise covariance for logging
 
         # KF equations begin here
-        # TODO: To be implemented by the student
+        self.xk_bar=self.f(xk_1,uk)
 
+        self.Ak=self.Jfx(xk_1)
+        self.Wk=self.Jfw(xk_1)
+        self.Pk_bar=self.Ak@Pk_1@self.Ak.T+self.Wk@Qk@self.Wk.T
+        self.Pk_bar=np.array(self.Pk_bar)
         return self.xk_bar, self.Pk_bar
 
     def Update(self, zk, Rk, xk_bar, Pk_bar, Hk, Vk):
@@ -95,12 +99,10 @@ class EKF(GaussianFilter):
         # logging for plotting
         self.xk_bar = xk_bar
         self.Pk_bar = Pk_bar
-        self.zk = zk;
-        self.nz = zk.shape[0];  # store dimensionality of the observation
+        self.zk = zk
+        self.nz = zk.shape[0]  # store dimensionality of the observation
         self.Rk = Rk  # store the observation and noise covariance for logging
-
-        # KF equations begin here
-
-        # TODO: To be implemented by the student
-
+        self.Kk=self.Pk_bar@Hk.T@np.linalg.inv(Hk@Pk_bar@Hk.T+Vk@self.Rk@Vk.T)
+        self.xk=xk_bar+self.Kk@(self.zk-self.h(xk_bar))
+        self.Pk=(np.eye(self.Kk.shape[0],Hk.shape[1])-self.Kk@Hk)@self.Pk_bar@((np.eye(self.Kk.shape[0],Hk.shape[1])-self.Kk@Hk).T)
         return self.xk, self.Pk

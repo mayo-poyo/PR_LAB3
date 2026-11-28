@@ -80,10 +80,11 @@ class GFLocalization(Localization,GaussianFilter):
         :param Pk_1: previous covariance matrix
         :return xk, Pk: updated state vector and covariance matrix
         """
-
-        # TODO: To be implemented by the student
-
-        return xk, Pk
+        uk, Qk = self.GetInput()
+        self.xk_bar, Pkbar= self.Prediction(uk,Qk,xk_1,Pk_1)
+        self.zk, Rk, Hk, Vk = self.GetMeasurements()
+        xk,Pkbar=self.Update(self.zk,Rk,self.xk_bar,Pkbar,Hk,Vk)
+        return xk, Pkbar
 
     def LocalizationLoop(self, x0, P0, usk):
         """
@@ -99,14 +100,18 @@ class GFLocalization(Localization,GaussianFilter):
         xsk_1 = self.robot.xsk_1
 
         for self.k in range(self.kSteps):
+
             xsk = self.robot.fs(xsk_1, usk)  # Simulate the robot motion
             xk, Pk = self.Localize(xk_1, Pk_1)  # Localize the robot
-
+            self.Log(xsk,xk,Pk,self.xk_bar,self.zk)
             xsk_1 = xsk  # current state becomes previous state for next iteration
             xk_1 = xk
             Pk_1 = Pk
-
+            self.PlotUncertainty(xk,Pk)
+            
+        
         self.PlotState()  # plot the state estimation results
+        self.PlotXY()
         plt.show()
 
     def Log(self, xsk, xk, Pk, xk_bar, zk):
@@ -189,12 +194,13 @@ class GFLocalization(Localization,GaussianFilter):
             # Plot Robot Ellipse
             robot_ellipse = GetEllipse(xk, Pk)
             self.plt_robot_ellipse.set_data(robot_ellipse[0], robot_ellipse[1])  # update it
-
             # Plot Robot Trajectory
             self.xTraj.append(xk[0, 0])
             self.yTraj.append(xk[1, 0])
             self.trajectory.pop(0).remove()
             self.trajectory = plt.plot(self.xTraj, self.yTraj, marker='.', color='blue', markersize=1)
+        else:
+            print("Emptyy xk")
 
     def PlotUncertainty(self,xk,Pk):
         """

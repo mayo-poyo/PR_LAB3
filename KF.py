@@ -1,5 +1,5 @@
 from GaussianFilter import *
-
+import numpy as np
 class KF(GaussianFilter):
     """
     Kalman Filter class. Implements the :class:`GaussianFilter` interface for the particular case of the Kalman Filter.
@@ -42,9 +42,8 @@ class KF(GaussianFilter):
         self.Qk = Qk  # store the input and noise covariance for logging
 
         # KF equations begin here
-
-        # TODO: To be implemented by the student
-
+        self.xk_bar=self.Ak*xk_1+self.Bk*uk
+        self.Pk_bar=self.Ak*Pk_1*self.Ak.T+Qk
         return self.xk_bar, self.Pk_bar  # returns the predicted state vector
 
     def Update(self, zk, Rk, xk_bar=None, Pk_bar=None):
@@ -64,7 +63,8 @@ class KF(GaussianFilter):
         self.Rk = Rk  # store the observation and noise covariance for logging
 
         # KF equations begin here
-
-        # TODO: To be implemented by the student
+        Kk=Pk_bar*self.Hk.T*np.linalg.inv(self.Hk*Pk_bar*self.Hk.T+Rk)
+        self.xk=xk_bar+Kk*(zk-self.Hk*xk_bar)
+        self.Pk=(np.eye(Kk.shape[0],self.Hk.shape[1])-Kk*self.Hk)*Pk_bar*(np.eye(Kk.shape[0],self.Hk.shape[1])-Kk*self.Hk).T+Kk*Rk*Kk.T
 
         return self.xk, self.Pk
