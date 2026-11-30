@@ -100,9 +100,11 @@ class EKF(GaussianFilter):
         self.xk_bar = xk_bar
         self.Pk_bar = Pk_bar
         self.zk = zk
-        self.nz = zk.shape[0]  # store dimensionality of the observation
+        if zk is not None:
+            self.nz = zk.shape[0]  # store dimensionality of the observation
+        
         self.Rk = Rk  # store the observation and noise covariance for logging
         self.Kk=self.Pk_bar@Hk.T@np.linalg.inv(Hk@Pk_bar@Hk.T+Vk@self.Rk@Vk.T)
         self.xk=xk_bar+self.Kk@(self.zk-self.h(xk_bar))
-        self.Pk=(np.eye(self.Kk.shape[0],Hk.shape[1])-self.Kk@Hk)@self.Pk_bar@((np.eye(self.Kk.shape[0],Hk.shape[1])-self.Kk@Hk).T)
+        self.Pk=(np.eye(self.Kk.shape[0],Hk.shape[1])-self.Kk@Hk)@self.Pk_bar@((np.eye(self.Kk.shape[0],Hk.shape[1])-self.Kk@Hk).T+self.Kk@Rk@self.Kk.T)
         return self.xk, self.Pk

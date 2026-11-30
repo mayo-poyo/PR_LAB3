@@ -226,7 +226,7 @@ class Pose3D(Pose):
         apsib = AxB[2,0]
         bxc = BxC[0,0]
         byc= BxC[1,0]
-        J1x = -bxc*cos(apsib)-byc*cos(apsib)
+        J1x = -bxc*sin(apsib)-byc*cos(apsib)
         J1y = bxc*cos(apsib)-byc*sin(apsib)
         Mat=[[ 1 , 0 , J1x],
              [0 , 1 , J1y],

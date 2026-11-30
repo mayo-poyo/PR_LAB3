@@ -101,6 +101,7 @@ class CartesianFeature(Feature,np.ndarray):
         # We first cast to be our class type
         obj = np.asarray(input_array).view(BxF)
 
+        
         # The F matrix is used to convert from a pose to a feature in order to take profit of the oplus operator already implemented in the Pose class
         # The F matrix is (nf x np) where np is de dimension of the pose and nf the dimension of the feature
         # F is build as a list of F matrices, where the index of the list matches the dimension of the feature
@@ -110,6 +111,9 @@ class CartesianFeature(Feature,np.ndarray):
 
         # Finally, we must return the newly created object:
         return obj
+
+    def _F(BxF, NxB):
+        return np.eye(BxF.shape[0], NxB.shape[0])     # (nf x np), e.g. 2x3
 
     def boxplus(BxF, NxB):
         """
@@ -127,8 +131,8 @@ class CartesianFeature(Feature,np.ndarray):
         :param BxF: Cartesian feature pose in the B-Frame (:math:`^Bx_F`)
         :return: Feature pose in the N-Frame (:math:`^Nx_F`)
         """
-
-        # TODO: To be completed by the student
+        F=BxF._F(NxB)
+        NxF=F@(Pose3D.oplus(NxB,BxF))
 
         return NxF
 
@@ -144,8 +148,9 @@ class CartesianFeature(Feature,np.ndarray):
         :param BxF: Cartesian feature pose represented in the B-Frame (:math:`^Bx_F`)
         :return: Jacobian matrix :math:`J_{1\\boxplus}` (eq. :eq:`eq-J1boxplus2DCartesian`) (eq. :eq:`eq-J1boxplus2DCartesian`)
         """
-
-        # TODO: To be completed by the student
+        F=BxF._F(NxB)
+        J=F@(Pose3D.J_1oplus(NxB,F.T@BxF))
+        
 
         return J
 
@@ -161,7 +166,8 @@ class CartesianFeature(Feature,np.ndarray):
         :param BxF: Cartesian feature pose represented in the B-Frame (:math:`^Bx_F`)
         :return: Jacobian matrix :math:`J_{1\\boxplus}` (eq. :eq:`eq-J2boxplus2DCartesian`)
         """
-
+        F=BxF._F(NxB)
+        J=F@(Pose3D.J_2oplus(NxB))@F.T
         # TODO: To be completed by the student
 
         return J
@@ -194,13 +200,13 @@ if __name__ == '__main__':
     print("J_1boxplus=", BxF.J_1boxplus(NxB3dof))
     print("J_2boxplus=", BxF.J_2boxplus(NxB3dof))
 
-    NxB4dof=Pose4D(np.array([[5,5,5,np.pi/2]]).T)
+    # NxB4dof=Pose4D(np.array([[5,5,5,np.pi/2]]).T)
 
-    NxF = BxF.boxplus(NxB4dof)
+    # NxF = BxF.boxplus(NxB4dof)
 
-    print("NxF=", NxF.T)
-    print("J_1boxplus=", BxF.J_1boxplus(NxB4dof))
-    print("J_2boxplus=", BxF.J_2boxplus(NxB4dof))
+    # print("NxF=", NxF.T)
+    # print("J_1boxplus=", BxF.J_1boxplus(NxB4dof))
+    # print("J_2boxplus=", BxF.J_2boxplus(NxB4dof))
 
     exit(0)
 

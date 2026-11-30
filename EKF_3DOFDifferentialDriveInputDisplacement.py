@@ -21,7 +21,7 @@ class EKF_3DOFDifferentialDriveInputDisplacement(GFLocalization, DR_3DOFDifferen
         :param robot: simulated robot object
         :param args: arguments to be passed to the base class constructor
         """
-
+        self.sigma_slip=0.015
         self.dt = 0.1  # dt is the sampling time at which we iterate the KF
         x0 = np.zeros((3, 1))  # initial state x0=[x y z psi u v w r]^T
         P0 = np.zeros((3, 3))  # initial covariance
@@ -79,8 +79,9 @@ class EKF_3DOFDifferentialDriveInputDisplacement(GFLocalization, DR_3DOFDifferen
         A=[[Pulse2Dist/2,Pulse2Dist/2],
            [0,0],
            [-Pulse2Dist/self.robot.wheelBase,Pulse2Dist/self.robot.wheelBase]]
-        Qk=A@cov_pulses@np.array(A).T
-
+        A=np.array(A)
+        Qk=A@cov_pulses@A.T
+        Qk[1,1]+=self.sigma_slip**2 #Lateral slip per step, in Robot Frame
     
         return uk, Qk
 
@@ -90,13 +91,10 @@ class EKF_3DOFDifferentialDriveInputDisplacement(GFLocalization, DR_3DOFDifferen
         :return: zk, Rk, Hk, Vk
         """
         zk, Rk=self.robot.ReadCompass()
-        zk=np.array([[zk]])
-        Rk=np.array([[Rk]])
+        if zk is None:
+            return None, None, None, None
         self.Hk=np.array([[0, 0, 1]])
         Vk=np.eye(1)
-        # TODO: To be completed by the student
-
-
         return zk, Rk, self.Hk, Vk
 
 

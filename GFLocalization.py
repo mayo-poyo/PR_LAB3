@@ -81,10 +81,15 @@ class GFLocalization(Localization,GaussianFilter):
         :return xk, Pk: updated state vector and covariance matrix
         """
         uk, Qk = self.GetInput()
-        self.xk_bar, Pkbar= self.Prediction(uk,Qk,xk_1,Pk_1)
+        self.xk_bar, self.Pk_bar= self.Prediction(uk,Qk,xk_1,Pk_1)
         self.zk, Rk, Hk, Vk = self.GetMeasurements()
-        xk,Pkbar=self.Update(self.zk,Rk,self.xk_bar,Pkbar,Hk,Vk)
-        return xk, Pkbar
+        if self.zk is not None:
+            
+            xk, Pk = self.Update(self.zk, Rk, self.xk_bar, self.Pk_bar, Hk, Vk)
+        else:
+            
+            xk, Pk = self.xk_bar, self.Pk_bar 
+        return xk, Pk
 
     def LocalizationLoop(self, x0, P0, usk):
         """

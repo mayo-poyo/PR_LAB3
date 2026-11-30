@@ -76,7 +76,7 @@ class DifferentialDriveSimulatedRobot(SimulatedRobot):
         self.xy_feature_reading_frequency = 50  # frequency of XY feature readings
         self.xy_max_range = 50  # maximum XY range, used to simulate the field of view
 
-        self.yaw_reading_frequency = 1  # frequency of Yasw readings
+        self.yaw_reading_frequency = 5000 # frequency of Yasw readings
         self.v_yaw_std = np.deg2rad(5)  # std deviation of simulated heading noise
 
     def fs(self, xsk_1, usk):  # input velocity motion model with velocity noise
@@ -171,10 +171,10 @@ class DifferentialDriveSimulatedRobot(SimulatedRobot):
 
         :return: yaw and the covariance of its noise *R_yaw*
         """
-
+        if self.k % self.yaw_reading_frequency != 0:#must return nothing if it called in between
+            return None, None
         yaw = self.xsk[2, 0] + np.random.normal(0, self.v_yaw_std)
-        R_yaw = self.v_yaw_std**2
-        return yaw, R_yaw
+        return np.array([[yaw]]), np.array([[self.v_yaw_std**2]])
 
     def PlotRobot(self):
         """ Updates the plot of the robot at the current pose """

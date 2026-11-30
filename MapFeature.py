@@ -52,7 +52,7 @@ class MapFeature:
         :return: vector in the observation representation
         """
         # TODO: To be implemented by the student
-
+        Observation_representation=v
         return Observation_representation
 
     def o2s(self, v):
@@ -64,7 +64,7 @@ class MapFeature:
         :param v: vector in the observation representation
         :return: vector in the storage representation
         """
-        # TODO: To be implemented by the student
+        Storage_representation=v
         return Storage_representation
 
     def J_s2o(self, v):
@@ -76,7 +76,7 @@ class MapFeature:
         :param v: vector in the storage representation
         :return: Jacobian of the conversion function from the storage representation to the observation representation
         """
-        # TODO: To be implemented by the student
+        J=np.eye(v.shape)
 
         return J
 
@@ -89,7 +89,7 @@ class MapFeature:
         :param v: vector in the observation representation
         :return: Jacobian of the conversion function from the observation representation to the storage representation
         """
-        # TODO: To be implemented by the student
+        J=np.eye(v.shape)
         return J
 
     def hf(self, xk):  # Observation function for al zf observations
@@ -124,6 +124,8 @@ class MapFeature:
         :return: vector of expected features observations corresponding to the vector of observed features :math:`z_f`.
         """
         # TODO: To be implemented by the student
+        
+        _hf=self.s2o(Pose3D.ominus())
 
         return _hf
 
