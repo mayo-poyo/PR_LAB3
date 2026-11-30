@@ -132,7 +132,7 @@ class CartesianFeature(Feature,np.ndarray):
         :return: Feature pose in the N-Frame (:math:`^Nx_F`)
         """
         F=BxF._F(NxB)
-        NxF=F@(Pose3D.oplus(NxB,BxF))
+        NxF=F@(Pose3D.oplus(NxB,F.T@BxF))
 
         return NxF
 
@@ -151,7 +151,6 @@ class CartesianFeature(Feature,np.ndarray):
         F=BxF._F(NxB)
         J=F@(Pose3D.J_1oplus(NxB,F.T@BxF))
         
-
         return J
 
     def J_2boxplus(BxF, NxB):
@@ -168,7 +167,6 @@ class CartesianFeature(Feature,np.ndarray):
         """
         F=BxF._F(NxB)
         J=F@(Pose3D.J_2oplus(NxB))@F.T
-        # TODO: To be completed by the student
 
         return J
 
@@ -178,7 +176,7 @@ class CartesianFeature(Feature,np.ndarray):
 
         :return: Feature in Cartesian Coordinates
         """
-        return self
+        pass
 
     def J_2c(self):
         """

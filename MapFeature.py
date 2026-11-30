@@ -51,9 +51,7 @@ class MapFeature:
         :param v: vector in the storage representation
         :return: vector in the observation representation
         """
-        # TODO: To be implemented by the student
-        Observation_representation=v
-        return Observation_representation
+        return v
 
     def o2s(self, v):
         """
@@ -76,7 +74,7 @@ class MapFeature:
         :param v: vector in the storage representation
         :return: Jacobian of the conversion function from the storage representation to the observation representation
         """
-        J=np.eye(v.shape)
+        J=np.eye(v.size)
 
         return J
 
@@ -89,7 +87,7 @@ class MapFeature:
         :param v: vector in the observation representation
         :return: Jacobian of the conversion function from the observation representation to the storage representation
         """
-        J=np.eye(v.shape)
+        J=np.eye(v.size)
         return J
 
     def hf(self, xk):  # Observation function for al zf observations
@@ -123,11 +121,10 @@ class MapFeature:
         :param xk: state vector mean :math:`\\hat x_k`.
         :return: vector of expected features observations corresponding to the vector of observed features :math:`z_f`.
         """
-        # TODO: To be implemented by the student
-        
-        _hf=self.s2o(Pose3D.ominus())
-
-        return _hf
+        feature_indices = [Fj for Fj in self.H if Fj is not None]
+        if not feature_indices:
+            return np.empty((0, 1))
+        return np.vstack([self.hfj(xk, Fj) for Fj in feature_indices])
 
     def Jhfx(self, xk):  # Jacobian wrt x of the feature observation function for all zf observations
         """
@@ -146,9 +143,10 @@ class MapFeature:
         :return: Jacobian of the observation function :meth:`hf` with respect ro the robot pose :math:`J_{hfx}=\\frac{\\partial h_f(\\bar{x}_k,v_{f_k})}{\\bar{x}_k}`
         """
 
-        # TODO: To be implemented by the student
-
-        return J
+        feature_indices = [Fj for Fj in self.H if Fj is not None]
+        if not feature_indices:
+            return np.empty((0, np.asarray(xk).size))
+        return np.vstack([self.Jhfjx(xk, Fj) for Fj in feature_indices])
 
     def Jhfv(self, xk):  # Jacobian wrt v of the observation function for a feature
         """
@@ -172,8 +170,8 @@ class MapFeature:
         :param xk: state vector mean :math:`\\hat x_k`.
         :return: Jacobian of the observation function :meth:`hf` with respect ro the observation noise :math:`v_k` :math:`J_{hfv}=I_{n_{zf}\\times n_{zf}}`
         """
-        # TODO: To be implemented by the student
-        return J
+        n_features = sum(Fj is not None for Fj in self.H)
+        return np.eye(n_features * self.zfi_dim)
 
     def hfj(self, xk_bar, Fj):  # Observation function for zf_i and x_Fj
         """
@@ -197,10 +195,10 @@ class MapFeature:
         :return: expected observation of the feature :math:`^Nx_{F_j}`
         """
 
-        # h(xk_bar,vk)=(-) xk_bar) [+] x_Fj + vk
-
-        # TODO: To be implemented by the student
-        return _hfj
+        NxB = self.GetRobotPose(xk_bar)
+        relative_robot_pose = self.Pose.ominus(NxB)
+        relative_feature = relative_robot_pose.boxplus(self.M[Fj])
+        return self.s2o(relative_feature)
 
     def Jhfjx(self, xk, Fj):  # Jacobian wrt x of the observation function for feature observation i
         """
@@ -220,9 +218,17 @@ class MapFeature:
         :param Fj: map index of the observed feature
         :return: Jacobian matrix defined in eq. :eq:`eq-Jhfjx`
         """
-        # J_hfjx = J_s2o @ J_1[+] * J_(-)
-        # TODO: To be implemented by the student
-        return J
+        NxB = self.GetRobotPose(xk)
+        relative_robot_pose = self.Pose.ominus(NxB)
+        relative_feature = relative_robot_pose.boxplus(self.M[Fj])
+        pose_selector = np.eye(NxB.size, np.asarray(xk).size)
+
+        return (
+            self.J_s2o(relative_feature)
+            @ self.Pose.J_1boxplus(relative_robot_pose, self.M[Fj])
+            @ self.Pose.J_ominus(NxB)
+            @ pose_selector
+        )
 
     def g(self, xk, BxFj):  # xBp [+] (BxFj + vk)
         """
@@ -243,8 +249,10 @@ class MapFeature:
         :return: mean feature pose in the N-Frame :math:`^Nx_{F_j}`
         """
 
-        # TODO: To be implemented by the student
-        return NxFj
+        NxB = self.GetRobotPose(xk)
+        feature_in_robot_frame = self.Feature(self.o2s(BxFj))
+        NxFj = NxB.boxplus(feature_in_robot_frame)
+        return self.Feature(NxFj)
 
     def Jgx(self, xk, BxFj):  # Jacobian wrt xk of the inverse sensor model for a single feature observation
         """
@@ -263,8 +271,11 @@ class MapFeature:
         :return: Jacobian of the inverse observation model :meth:`g` with respect to the state vector (eq. :eq:`eq-Jgx`)
         """
 
-        # TODO: To be implemented by the student
-        return J
+        NxB = self.GetRobotPose(xk)
+        feature_in_robot_frame = self.Feature(self.o2s(BxFj))
+        pose_jacobian = self.Pose.J_1boxplus(NxB, feature_in_robot_frame)
+        pose_selector = np.eye(NxB.size, np.asarray(xk).size)
+        return pose_jacobian @ pose_selector
 
     def Jgv(self, xk, BxFj):
         """
@@ -279,8 +290,12 @@ class MapFeature:
         :param BxFj: feature observation in the B-Frame :math:`^Bx_{F_j}`
         :return: Jacobian of the inverse observation model :meth:`g` with respect to the observation noise :math:`J_{gv}` (see eq. :eq:`eq-Jgv`).
         """
-        # TODO: To be implemented by the student
-        return J
+        NxB = self.GetRobotPose(xk)
+        feature_in_robot_frame = self.Feature(self.o2s(BxFj))
+        return (
+            self.Pose.J_2boxplus(NxB, feature_in_robot_frame)
+            @ self.J_o2s(BxFj)
+        )
 
 
 class Cartesian2DMapFeature(MapFeature):
@@ -301,6 +316,7 @@ class Cartesian2DMapFeature(MapFeature):
 
         """
         # TODO: To be implemented by the student
+        zk, Rk = self.robot.ReadCartesian2DFeature()
         return zk, Rk
 
 
